@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高雄通學路安全地圖</title>
+<meta name="claude:search" content="互動地圖：高雄市國中小校門周邊 500 公尺內，上學與放學時段的交通事故熱點。可搜尋學校、看事故點、前三危險路口與學校排名。資料為 110–114 年 A1、A2 傷亡事故。類似校園周邊交通安全儀表板。">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* 版面概念：從空中俯看一條校門口的馬路。柏油底、白色與黃色標線漆、斑馬線分隔各段。 */
+:root{
+  --asphalt:#16181b;   /* 柏油：頁面底色 */
+  --tar:#1f2226;       /* 較新的柏油：面板 */
+  --kerb:#33373d;      /* 路緣：分隔線 */
+  --paint:#f0ede4;     /* 白色標線漆：主要文字 */
+  --chalk:#9ea3a9;     /* 褪色的漆：次要文字 */
+  --yellow:#f5c21b;    /* 黃色標線：強調色，也代表學童 */
+  --red:#e4412e;       /* 停止線紅：A1 與熱點 */
+  --display:"Barlow Condensed","Noto Sans TC",sans-serif;
+  --body:"Barlow","Noto Sans TC",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--asphalt)}
+body{margin:0;background:var(--asphalt);color:var(--paint);font:16px/1.6 var(--body);overflow-x:clip}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+.w{max-width:1280px;margin:0 auto;padding:0 20px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+/* 斑馬線：段落之間的分隔 */
+.zebra{height:34px;background:repeating-linear-gradient(90deg,var(--paint) 0 38px,transparent 38px 76px);opacity:.92}
+@keyframes paint{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.zebra.anim{transform-origin:left;animation:paint 1.1s cubic-bezier(.6,0,.2,1) .15s backwards}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{position:relative;overflow:hidden;padding:34px 0 30px;background:
+  radial-gradient(1200px 500px at 85% 0%,#22262b 0,transparent 70%),var(--asphalt)}
+.hero .w{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 40px;align-items:start}
+.eyebrow{font:600 14px/1 var(--display);letter-spacing:.18em;color:var(--yellow);text-transform:uppercase;display:flex;gap:10px;align-items:center}
+.eyebrow::before{content:"";width:28px;height:4px;background:var(--yellow)}
+.hero h1{font-size:clamp(34px,5.6vw,68px);font-weight:800;margin-top:16px;max-width:19ch;letter-spacing:-.01em}
+.hero h1 em{font-style:normal;color:var(--yellow)}
+.lede{margin:16px 0 0;max-width:60ch;color:var(--chalk);font-size:16px}
+.lede b{color:var(--paint);font-weight:600}
+/* 路面字：台灣學區路面漆的「慢」，字形拉長 */
+.slow{font:900 clamp(150px,19vw,260px)/1 "Noto Sans TC",sans-serif;color:var(--paint);transform:scaleY(1.75);transform-origin:top;margin:0 0 calc(clamp(150px,19vw,260px)*.75);opacity:.9;user-select:none;
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -3.2 3.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -3.2 3.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.kpi{display:flex;flex-wrap:wrap;gap:18px 40px;margin-top:26px}
+.kpi div{display:flex;flex-direction:column;gap:6px;padding-inline-start:14px;border-inline-start:3px solid var(--kerb)}
+.kpi div.k{border-color:var(--yellow)}.kpi div.r{border-color:var(--red)}
+.kpi b{font:700 clamp(34px,4.4vw,52px)/.9 var(--display);font-variant-numeric:tabular-nums}
+.kpi .k b{color:var(--yellow)}.kpi .r b{color:var(--red)}
+.kpi span{font-size:13px;color:var(--chalk);max-width:15em}
+@media(max-width:760px){.hero .w{grid-template-columns:minmax(0,1fr)}.slow{display:none}}
+
+/* 時間帶：每 10 分鐘的事故數 */
+.clock{margin-top:30px;grid-column:1/-1}
+.clock h2{font-size:clamp(22px,2.6vw,30px);font-weight:700}
+.clock h2 em{font-style:normal;color:var(--yellow)}
+.clock .sub{color:var(--chalk);font-size:14px;margin:6px 0 14px}
+.strip{display:flex;gap:18px;align-items:flex-end}
+.grp{display:flex;flex-direction:column;gap:6px}
+.grp .bars{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:2px solid var(--paint)}
+.grp .bars i{flex:1;display:flex;flex-direction:column-reverse;min-width:0;border-radius:2px 2px 0 0;background:var(--paint);position:relative}
+.grp .bars i.peak{background:var(--yellow)}
+.grp .bars i u{display:block;background:var(--red);text-decoration:none}
+.grp .ax{display:flex;justify-content:space-between;font:500 13px/1 var(--display);color:var(--chalk);font-variant-numeric:tabular-nums}
+.grp .nm{font:600 14px/1 var(--display);letter-spacing:.06em}
+.grp .nm small{font:400 12px var(--body);color:var(--chalk);letter-spacing:0;margin-inline-start:6px}
+.ymax{font:500 12px/1 var(--display);color:var(--chalk);align-self:flex-start}
+.clock .key{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--chalk)}
+.clock .key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-inline-end:6px;vertical-align:-1px}
+@media(max-width:640px){.strip{flex-wrap:wrap}.grp{flex:1 1 100%!important}}
+</style>
+<header class="hero">
+<div class="w">
+<div>
+<div class="eyebrow">高雄市・通學時段・110–114 年</div>
+<h1>高雄的通學事故，最密集在<em>鳳山區</em>的校門口</h1>
+<p class="lede">把警政署 A1、A2 傷亡事故篩出上學日的<b>上學 06:30–08:00</b>與<b>放學 15:30–17:30</b>（國小週三另計中午），再以每間國中小為中心畫 <b>500 公尺</b>統計。</p>
+<div class="kpi">
+<div><b class="tnum" id="k1">341</b><span>所國中小（含附設國中部）</span></div>
+<div><b class="tnum" id="k2">17,401</b><span>件通學時段事故落在學校 500 m 內</span></div>
+<div class="k"><b class="tnum" id="k3">1,174</b><span>件有 6–15 歲的學童當事者</span></div>
+<div class="r"><b class="tnum" id="k4">44</b><span>件 A1：24 小時內有人死亡</span></div>
+</div>
+</div>
+<div class="slow" aria-hidden="true">慢</div>
+
+<section class="clock" aria-labelledby="clockh">
+<h2 id="clockh">最危險的十分鐘：<em id="peak">早上 07:40–07:50</em></h2>
+<p class="sub" id="clocksub">學校 500 m 內的通學時段事故，每 10 分鐘一格。</p>
+<div class="strip" id="strip" role="img" aria-label="各時段每 10 分鐘的事故數"></div>
+<div class="key"><span><i style="background:var(--paint)"></i>事故件數</span><span><i style="background:var(--yellow)"></i>最高的一格</span><span><i style="background:var(--red)"></i>其中有學童當事者</span></div>
+</section>
+</div>
+</header>
+<div class="zebra anim" aria-hidden="true"></div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px solid var(--kerb)}
+@media(max-width:960px){.main{grid-template-columns:minmax(0,1fr)}}
+.mapwrap{position:relative}
+#map{height:min(76vh,720px);min-height:440px;background:#0e0f11}
+.side{padding:22px 20px;background:var(--tar);border-inline-start:1px solid var(--kerb);display:flex;flex-direction:column;gap:18px;max-height:min(76vh,720px);overflow:auto}
+@media(max-width:960px){.side{max-height:none;border-inline-start:0}}
+.lab{font:600 13px/1 var(--display);letter-spacing:.14em;color:var(--chalk);margin-bottom:8px;text-transform:uppercase}
+.find{position:relative}
+.find input{width:100%;padding:12px 14px;border:0;border-bottom:3px solid var(--paint);border-radius:4px 4px 0 0;background:var(--asphalt);font-size:16px}
+.find input::placeholder{color:#6f757c}
+.find input:focus{border-bottom-color:var(--yellow);outline:none}
+.sug{position:absolute;z-index:999;left:0;right:0;top:100%;background:var(--asphalt);border:1px solid var(--kerb);border-radius:0 0 6px 6px;max-height:300px;overflow:auto;display:none;box-shadow:0 18px 40px #000a}
+.sug button{display:block;width:100%;text-align:start;padding:10px 14px;border:0;background:none;min-height:44px;cursor:pointer;font-size:15px}
+.sug button:hover,.sug button.on{background:#2a2e33;box-shadow:inset 3px 0 var(--yellow)}
+.sug small,.empty{color:var(--chalk)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--kerb);background:var(--asphalt);border-radius:4px;padding:8px 14px;min-height:40px;cursor:pointer;font:600 15px/1 var(--display);letter-spacing:.04em;transition:background .15s,color .15s}
+.seg button:hover{border-color:var(--chalk)}
+.seg button[aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:var(--asphalt)}
+.card h2{font-size:30px;font-weight:800}
+.meta{color:var(--chalk);font-size:14px;margin-top:6px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.nums div{background:var(--asphalt);border-radius:4px;padding:12px;border-top:3px solid var(--kerb)}
+.nums b{display:block;font:700 34px/1 var(--display);font-variant-numeric:tabular-nums}
+.nums span{font-size:13px;color:var(--chalk)}
+.nums .hot{border-top-color:var(--red)}.nums .hot b{color:var(--red)}
+.nums .kid{border-top-color:var(--yellow)}.nums .kid b{color:var(--yellow)}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;align-items:center;gap:8px;font-size:14px;margin:6px 0}
+.bar i{display:block;height:8px;background:var(--paint);border-radius:1px}
+.bar em{font:600 15px/1 var(--display);text-align:end;font-variant-numeric:tabular-nums}
+.hl{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.hl button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:start;border:1px solid var(--kerb);background:var(--asphalt);border-radius:4px;padding:9px 12px;min-height:48px;cursor:pointer;transition:border-color .15s}
+.hl button:hover{border-color:var(--red)}
+.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:3px;background:var(--red);color:#fff;font:700 17px/1 var(--display);box-shadow:0 0 0 2px var(--paint)}
+.hl small{color:var(--chalk)}
+.intro{border-inline-start:3px solid var(--yellow);padding:4px 0 4px 14px;color:var(--chalk)}
+.intro b{color:var(--paint)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--chalk);padding-top:14px;border-top:1px dashed var(--kerb)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:-1px}
+#load{position:absolute;z-index:500;left:12px;bottom:12px;background:var(--asphalt);border:1px solid var(--kerb);border-inline-start:3px solid var(--yellow);border-radius:4px;padding:7px 12px;font-size:14px}
+.hpin{background:none;border:0}
+/* Leaflet 深色化 */
+.leaflet-container{font:14px var(--body);background:#0e0f11}
+/* OSM 標準圖反相成深色，保留一點原色讓公園、水域還認得出來 */
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) grayscale(.7) brightness(.85) contrast(1.05)}
+.leaflet-tooltip{background:var(--asphalt);color:var(--paint);border:1px solid var(--kerb);border-radius:4px;box-shadow:0 8px 24px #0009;font-size:13px}
+.leaflet-tooltip-top:before{border-top-color:var(--kerb)}.leaflet-tooltip-bottom:before{border-bottom-color:var(--kerb)}
+.leaflet-tooltip-left:before{border-left-color:var(--kerb)}.leaflet-tooltip-right:before{border-right-color:var(--kerb)}
+.leaflet-bar a{background:var(--tar);color:var(--paint);border-bottom-color:var(--kerb)}
+.leaflet-bar a:hover{background:#2a2e33;color:var(--yellow)}
+.leaflet-control-attribution{background:#16181bcc!important;color:var(--chalk)}
+.leaflet-control-attribution a{color:var(--paint)}
+</style>
+<section class="main" aria-label="地圖與學校資訊">
+<div class="mapwrap"><div id="map" role="region" aria-label="高雄市學校與事故地圖"></div><div id="load">載入資料中…</div></div>
+<aside class="side">
+<div class="find"><label class="lab" for="q">搜尋學校</label>
+<input id="q" placeholder="例如：五甲國小、陽明國中" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" role="listbox"></div></div>
+<div><div class="lab" id="tlab">時段</div><div class="seg" id="tseg" role="group" aria-labelledby="tlab">
+<button data-t="" aria-pressed="true">全部</button><button data-t="上學" aria-pressed="false">上學</button><button data-t="放學" aria-pressed="false">放學</button><button data-t="週三" aria-pressed="false">週三中午</button></div></div>
+<div><div class="seg"><button id="kidbtn" aria-pressed="false">只看 6–15 歲當事者</button></div></div>
+<div class="card" id="card"><p class="intro">點地圖上的<b>白點</b>（點越大，風險分數越高），或搜尋一間學校，看它校門 500 公尺內的事故與前三個熱點路口。</p></div>
+<div class="leg"><span><i style="background:var(--paint)"></i>學校</span><span><i style="background:#8c9299"></i>事故</span><span><i style="background:var(--yellow)"></i>有學童當事者</span><span><i style="background:var(--red)"></i>A1</span></div>
+</aside>
+</section>
+
+<style>
+.rank{padding:52px 0;border-bottom:1px solid var(--kerb)}
+.rhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px;margin-bottom:18px}
+.rank h2{font-size:clamp(30px,3.8vw,46px);font-weight:800}
+.rank .sub{color:var(--chalk);margin:8px 0 0;max-width:62ch}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.ctl select{padding:10px 12px;border:1px solid var(--kerb);border-radius:4px;background:var(--tar);min-height:44px;font-size:15px}
+.fnote{margin:0 0 14px;padding:10px 14px;border-inline-start:4px solid var(--yellow);background:var(--tar);font-size:14px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font:600 13px/1.2 var(--display);letter-spacing:.12em;color:var(--chalk);border-bottom:2px solid var(--paint);padding:10px 8px}
+td{border-bottom:1px solid var(--kerb);padding:12px 8px;vertical-align:middle}
+td.num,th.num{text-align:end;font-variant-numeric:tabular-nums}
+td.num{font:600 18px/1 var(--display)}
+td.rk{font:800 26px/1 var(--display);color:var(--chalk);width:3ch}
+tr.top td.rk{color:var(--yellow)}
+td.sc{font-weight:600}
+td.kid{color:var(--yellow)}td.a1{color:var(--red)}
+td.hot{color:var(--chalk);font-size:14px}
+tbody tr{cursor:pointer;transition:background .12s}tbody tr:hover{background:var(--tar)}
+tbody tr:hover td.sc{color:var(--yellow)}
+/* 分數條：黃色車道虛線 */
+.lane{display:block;height:5px;margin-top:7px;background:repeating-linear-gradient(90deg,var(--yellow) 0 14px,transparent 14px 22px)}
+.more{margin-top:18px;padding:11px 22px;border:1px solid var(--paint);background:none;border-radius:4px;min-height:44px;cursor:pointer;font:600 16px/1 var(--display);letter-spacing:.06em}
+.more:hover{background:var(--paint);color:var(--asphalt)}
+@media(max-width:640px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--kerb)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--chalk);font:500 13px/1.6 var(--body);letter-spacing:0}.stack td.num{text-align:start}}
+</style>
+<section class="rank"><div class="w">
+<div class="rhead">
+<div><h2>哪些校門口最需要改善</h2>
+<p class="sub">預設依風險分數排序：每件事故 1 分，A1 改算 3 分，有 6–15 歲當事者加 2 分，學童是行人或騎單車再加 2 分。點一列可以在地圖上看那間學校。</p></div>
+<div class="ctl">
+<select id="sort" aria-label="排序"><option value="風險分數">依風險分數</option><option value="學齡當事者">依學童當事者事故</option><option value="事故">依事故總數</option><option value="A1">依 A1 件數</option></select>
+<select id="dist" aria-label="行政區"><option value="">全部行政區</option></select>
+<select id="lvl" aria-label="學校類別"><option value="">國小＋國中</option><option value="國小">國小</option><option value="國中">國中（含附設國中部）</option></select>
+</div>
+</div>
+<p class="fnote" id="fnote" aria-live="polite" hidden></p>
+<div class="tw"><table class="stack"><thead><tr><th class="num">#</th><th>學校</th><th>區</th><th class="num">事故</th><th class="num">學童</th><th class="num">A1</th><th>最多事故的路口（全部時段）</th></tr></thead><tbody id="tb"></tbody></table></div>
+<button class="more" id="more">顯示更多學校</button>
+</div></section>
+
+<style>
+.meth{padding:52px 0 64px;background:var(--tar)}
+.meth h2{font-size:clamp(26px,3vw,36px);font-weight:800;margin-bottom:22px;max-width:28ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 48px}
+/* 雙黃線：禁止超越，用在「要小心解讀」 */
+.cols h3{font-size:20px;margin:0 0 12px;padding-bottom:10px;border-bottom:2px solid var(--paint)}
+.cols .warn h3{border-bottom:6px double var(--yellow)}
+.cols li{font-size:15px;max-width:66ch;margin-bottom:8px}
+.cols ul{padding-inline-start:20px;margin:0}
+.src{margin-top:32px;font-size:14px;color:var(--chalk);max-width:90ch}
+.src a{color:var(--paint);text-decoration-color:var(--yellow);text-underline-offset:3px}
+</style>
+<div class="zebra" aria-hidden="true"></div>
+<section class="meth"><div class="w">
+<h2>方法與限制：這是事故熱點，不是最危險排名</h2>
+<div class="cols">
+<div><h3>怎麼算的</h3><ul>
+<li>事故資料一個當事者一列，先依日期、時間、地點、座標去重成一件事故。</li>
+<li>排除週末、國定假日、寒暑假，以及 110 年 5/19 起三級警戒停課期間；假期日期依往年行事曆近似。</li>
+<li>排除定位失敗的預設座標：同一點有 15 件以上事故，但地點文字散在不同道路（最常見路名不到 3 成）。真實的熱門路口會保留。約 97% 的通學時段事故有可用座標。</li>
+<li>學校位置主要取自 OpenStreetMap 的校園標記，少數以事故門牌推估；以校園中心畫 500 公尺。國中不計週三中午時段。</li>
+<li>前三個路口：範圍內事故以 DBSCAN（35 公尺、至少 3 件）分群，依件數排序。名稱取群內最常見的路口（佔 1/4 以上）；若事故沿著同一條路分散在好幾個路口，就用那條路命名，括號註明事故最多的路口。</li>
+</ul></div>
+<div class="warn"><h3>要小心解讀</h3><ul>
+<li>沒有車流量與學生數當分母，市區學校本來就車多，件數自然高。</li>
+<li>家長載小孩時，孩子多半不會被登記為當事者，學童事故可能低估。</li>
+<li>500 公尺範圍會重疊，同一件事故可能算進好幾間學校。</li>
+<li>只含傷亡事故（A1、A2），未含只有財損的 A3。</li>
+</ul></div>
+</div>
+<p class="src">資料來源：<a href="https://data.gov.tw/dataset/177136">內政部警政署 傷亡道路交通事故資料（110–114 年）</a>、<a href="https://depart.moe.edu.tw/ed4500/News_Content.aspx?n=63F5AB3D02A8BBAC&amp;sms=1FF9979D10DBF9F3&amp;s=8935E78426062F44">教育部統計處 114 學年學校名錄</a>、OpenStreetMap 貢獻者（學校位置、底圖）。</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('zh-TW');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const GREY='#8c9299';
+let S=[],H=[],A=[],sel=null,tf='',kid=false,shown=30;
+
+const map=L.map('map',{preferCanvas:true,zoomControl:true}).setView([22.66,120.33],12);
+/* OpenStreetMap 標準圖，以 CSS 濾鏡轉成深色（見 .leaflet-tile-pane） */
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+map.createPane('back').style.zIndex=350;
+const rend=L.canvas({padding:.3}),rendB=L.canvas({padding:.3,pane:'back'});
+const gBack=L.layerGroup().addTo(map),gSch=L.layerGroup().addTo(map),gSel=L.layerGroup().addTo(map);
+
+async function getJSON(u,label){
+  const r=await fetch(u);if(!r.ok)throw new Error(`${u} HTTP ${r.status}`);
+  if(!r.body)return r.json();
+  // 有壓縮傳輸時 Content-Length 是壓縮後大小，讀到的卻是解壓後位元組，此時不顯示總量
+  const total=r.headers.get('Content-Encoding')?0:(+r.headers.get('Content-Length')||0);
+  const rd=r.body.getReader();let got=0,parts=[];
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+    const mb=x=>(x/1048576).toFixed(1);
+    $('#load').textContent=`載入${label}… ${mb(got)} MB${total&&got<=total?' / '+mb(total)+' MB':''}`}
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+/* 與 school_risk.py 相同的平面近似（固定緯度 22.7°），兩邊 500 m 判斷才會一致 */
+const KX=111320*Math.cos(22.7*Math.PI/180),KY=110540;
+const dist=(a,b,c,d)=>Math.hypot((d-b)*KX,(c-a)*KY);
+const pass=a=>(!tf||(tf==='週三'?a.時段.startsWith('週三'):a.時段===tf))&&(!kid||a.學齡);
+const filtered=()=>!!(tf||kid);
+/* 每校 500 m 內的事故索引（事故點載入後算一次；國中不計週三中午） */
+function indexNear(){
+  for(const s of S){
+    const es=s.類別==='國小',ix=[];
+    for(let j=0;j<A.length;j++){const a=A[j];
+      if(Math.abs(a.lat-s.lat)>.005||Math.abs(a.lon-s.lon)>.0055)continue;
+      if(!es&&a.時段.startsWith('週三'))continue;
+      if(dist(s.lat,s.lon,a.lat,a.lon)<=500)ix.push(j)}
+    s._ix=ix;
+  }
+}
+/* 依目前時段、學童篩選重算數字；事故點未載入或沒有篩選時用預先算好的值 */
+function stat(s){
+  if(!filtered()||!s._ix)return s;
+  let n=0,a1=0,k=0,kp=0;
+  for(const j of s._ix){const a=A[j];if(!pass(a))continue;n++;if(a.類別==='A1')a1++;if(a.學齡){k++;if(/人|慢車/.test(a.學齡))kp++}}
+  return {事故:n,A1:a1,學齡當事者:k,學齡行人或單車:kp,風險分數:3*a1+(n-a1)+2*k+2*kp};
+}
+function rankOf(s){if(!filtered()||!s._ix)return s.排名;const v=stat(s).風險分數,e=stat(s).事故;return 1+S.filter(x=>{const o=stat(x);return o.風險分數>v||(o.風險分數===v&&o.事故>e)}).length}
+function filterLabel(){return [tf==='週三'?'週三中午':tf,kid?'只看 6–15 歲當事者':''].filter(Boolean).join('・')}
+
+/* 時間帶：每 10 分鐘一格 */
+const WIN=[['上學','上學',6*60+30,8*60],['週三','週三中午（國小）',11*60+30,13*60],['放學','放學',15*60+30,17*60+30]];
+const hhmm=m=>`${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+function drawClock(){
+  const bins=WIN.map(([k,,a,b])=>Array.from({length:(b-a)/10},(_,i)=>({k,m:a+i*10,n:0,kid:0})));
+  for(const a of A){const m=+a.t.slice(11,13)*60+ +a.t.slice(14,16);
+    for(const g of bins){const b=g.find(x=>m>=x.m&&m<x.m+10);if(b&&a.時段.startsWith(b.k)){b.n++;if(a.學齡)b.kid++;break}}}
+  const all=bins.flat(),mx=Math.max(...all.map(b=>b.n)),pk=all.find(b=>b.n===mx);
+  const part=pk.m<12*60?'早上':pk.m<14*60?'中午':'下午';
+  $('#peak').textContent=`${part} ${hhmm(pk.m)}–${hhmm(pk.m+10)}`;
+  $('#clocksub').textContent=`學校 500 m 內的通學時段事故，每 10 分鐘一格。最高的一格有 ${fmt(pk.n)} 件，其中 ${fmt(pk.kid)} 件有學童當事者。`;
+  $('#strip').setAttribute('aria-label',WIN.map(([,nm],i)=>`${nm}：`+bins[i].map(b=>`${hhmm(b.m)} ${b.n} 件`).join('、')).join('；'));
+  $('#strip').innerHTML=`<span class="ymax tnum">${fmt(mx)}</span>`+WIN.map(([,nm,a,b],i)=>`<div class="grp" style="flex:${bins[i].length} 1 0"><div class="nm">${esc(nm)}<small>${fmt(bins[i].reduce((s,x)=>s+x.n,0))} 件</small></div><div class="bars">${bins[i].map(x=>`<i class="${x===pk?'peak':''}" style="height:${x.n/mx*100}%" title="${hhmm(x.m)}–${hhmm(x.m+10)}：${x.n} 件，學童 ${x.kid} 件"><u style="height:${x.n?x.kid/x.n*100:0}%"></u></i>`).join('')}</div><div class="ax"><span>${hhmm(a)}</span><span>${hhmm(b)}</span></div></div>`).join('');
+}
+
+function drawBack(){
+  gBack.clearLayers();
+  for(const a of A)if(pass(a))L.circleMarker([a.lat,a.lon],{renderer:rendB,radius:1.5,stroke:false,fillColor:'#c9ccd1',fillOpacity:.28,interactive:false}).addTo(gBack);
+}
+function drawSchools(){
+  gSch.clearLayers();const paint=css('--paint'),asph=css('--asphalt');
+  for(const s of S){
+    const m=L.circleMarker([s.lat,s.lon],{renderer:rend,radius:3.5+Math.sqrt(s.風險分數)/3,color:asph,weight:1.5,fillColor:paint,fillOpacity:.92});
+    m.bindTooltip(`<b>${esc(s.學校)}</b><br>全市第 ${s.排名} 名・${s.事故} 件`);m.on('click',()=>pick(s.代碼));m.addTo(gSch);
+  }
+}
+function pick(code,fly=true){
+  const s=S.find(x=>x.代碼===code);if(!s)return;sel=s;
+  try{history.replaceState(null,'','#s-'+code)}catch(e){}
+  render(fly);
+}
+function render(fly){
+  gSel.clearLayers();const s=sel;if(!s)return;
+  const hot=css('--red'),kc=css('--yellow'),paint=css('--paint'),asph=css('--asphalt');
+  L.circle([s.lat,s.lon],{radius:500,color:kc,weight:2.5,dashArray:'10 8',fillColor:kc,fillOpacity:.05,interactive:false}).addTo(gSel);
+  const es=s.類別==='國小';
+  const near=A.filter(a=>(es||!a.時段.startsWith('週三'))&&dist(s.lat,s.lon,a.lat,a.lon)<=500&&pass(a));
+  for(const a of near.sort((x,y)=>(x.類別==='A1')-(y.類別==='A1')||!!x.學齡-!!y.學齡)){
+    const c=a.類別==='A1'?hot:a.學齡?kc:GREY;
+    L.circleMarker([a.lat,a.lon],{renderer:rend,radius:a.類別==='A1'?6.5:a.學齡?4.5:3.5,color:asph,weight:1,fillColor:c,fillOpacity:.95})
+      .bindTooltip(`${esc(a.t)} ${esc(a.時段)}<br>${esc(a.型態)}｜${esc(a.類別)}${a.學齡?'<br>學童：'+esc(a.學齡):''}<br>死 ${a.死}・傷 ${a.傷}`).addTo(gSel);
+  }
+  const hs=H.filter(h=>h.代碼===s.代碼).sort((a,b)=>a.名次-b.名次);
+  for(const h of hs)L.marker([h.lat,h.lon],{icon:L.divIcon({className:'hpin',html:`<span class="n">${h.名次}</span>`,iconSize:[28,28]})}).bindTooltip(esc(h.地點)).addTo(gSel);
+  L.circleMarker([s.lat,s.lon],{radius:10,color:asph,weight:3,fillColor:paint,fillOpacity:1}).addTo(gSel);
+  if(fly)map.flyTo([s.lat,s.lon],16,{duration:.6});
+
+  const n=near.length,a1=near.filter(a=>a.類別==='A1').length,k=near.filter(a=>a.學齡).length,kp=near.filter(a=>/人|慢車/.test(a.學齡)).length;
+  const by={};for(const a of near){const t=a.時段.startsWith('週三')?'週三中午':a.時段;by[t]=(by[t]||0)+1}
+  const ty={};for(const a of near)ty[a.型態]=(ty[a.型態]||0)+1;
+  const tops=Object.entries(ty).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const bars=(arr)=>{const mx=Math.max(1,...arr.map(x=>x[1]));return arr.map(([l,v])=>`<div class="bar"><span>${esc(l)}</span><i style="width:${v/mx*100}%"></i><em>${v}</em></div>`).join('')};
+  $('#card').innerHTML=`<h2>${esc(s.學校.replace(/^(市立|國立|私立)/,''))}</h2>
+  <div class="meta">${esc(s.區)}・${esc(s.類別)}・${!es&&tf==='週三'?'週三中午時段不適用國中，不排名':`全市第 ${rankOf(s)} 名（共 ${S.length} 所${filtered()&&s._ix?'，'+esc(filterLabel()):''}）`}</div>
+  <div class="nums"><div><b>${fmt(n)}</b><span>500 m 內事故</span></div><div class="hot"><b>${a1}</b><span>A1（有人死亡）</span></div>
+  <div class="kid"><b>${k}</b><span>有 6–15 歲當事者</span></div><div class="kid"><b>${kp}</b><span>學童是行人或騎單車</span></div></div>
+  <div style="margin-top:18px"><div class="lab">時段</div>${bars((es?['上學','放學','週三中午']:['上學','放學']).map(t=>[t,by[t]||0]))}${es?'':'<p class="meta">國中週三下午仍上課，不計中午時段。</p>'}</div>
+  ${tops.length?`<div style="margin-top:14px"><div class="lab">事故型態前 5</div>${bars(tops)}</div>`:''}
+  <div style="margin-top:16px"><div class="lab">事故最多的路口（全部時段）</div>${hs.length?`<ul class="hl">${hs.map(h=>`<li><button data-h="${h.名次}"><span class="n">${h.名次}</span><span>${esc(h.地點)}<br><small>${h.件數} 件・學童 ${h.學齡} 件</small></span></button></li>`).join('')}</ul>`:'<p class="empty">範圍內事故太分散，沒有形成熱點。</p>'}</div>`;
+  $('#card').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const h=hs[b.dataset.h-1];map.flyTo([h.lat,h.lon],18,{duration:.5})});
+}
+
+/* search */
+const q=$('#q'),sug=$('#sug');let hits=[],hi=0;
+function showSug(){
+  const v=q.value.trim().replace(/台/g,'臺');if(!v){sug.style.display='none';q.setAttribute('aria-expanded','false');return}
+  hits=S.filter(s=>(s.學校+s.區).replace(/台/g,'臺').includes(v)).slice(0,12);hi=0;
+  sug.innerHTML=hits.length?hits.map((s,i)=>`<button role="option" class="${i?'':'on'}" data-c="${esc(s.代碼)}">${esc(s.學校)}<br><small>${esc(s.區)}・第 ${s.排名} 名</small></button>`).join(''):'<p class="empty" style="padding:10px 14px;margin:0">找不到這間學校</p>';
+  sug.style.display='block';q.setAttribute('aria-expanded','true');
+  sug.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{pick(b.dataset.c);sug.style.display='none';q.value=''});
+}
+q.addEventListener('input',showSug);
+q.addEventListener('keydown',e=>{const bs=[...sug.querySelectorAll('[data-c]')];if(!bs.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('on',i===hi))}
+  if(e.key==='Enter'){e.preventDefault();bs[hi].click()}if(e.key==='Escape')sug.style.display='none'});
+document.addEventListener('click',e=>{if(!e.target.closest('.find'))sug.style.display='none'});
+
+/* filters */
+$('#tseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{tf=b.dataset.t;$('#tseg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawBack();render(false);shown=30;table()});
+$('#kidbtn').onclick=()=>{kid=!kid;$('#kidbtn').setAttribute('aria-pressed',kid);drawBack();render(false);shown=30;table()};
+
+/* ranking */
+function table(){
+  const k=$('#sort').value,d=$('#dist').value,l=$('#lvl').value;
+  const live=filtered()&&A.length;
+  const fn=$('#fnote');fn.hidden=!filtered();
+  fn.textContent=filtered()?(live?`目前只計「${filterLabel()}」的事故，數字與排序已跟著地圖旁的篩選重算。`:'事故點載入中，載入後會依地圖旁的篩選重算。'):'';
+  const rows=S.filter(s=>(!d||s.區===d)&&(!l||s.類別.includes(l==='國中'?'國中':'國小'))).map(s=>({s,v:stat(s)})).sort((a,b)=>b.v[k]-a.v[k]||b.v.事故-a.v.事故);
+  const mx=Math.max(1,...rows.map(r=>r.v[k]));
+  $('#tb').innerHTML=rows.slice(0,shown).map(({s,v},i)=>`<tr data-c="${esc(s.代碼)}" class="${i<10?'top':''}"><td class="num rk">${i+1}</td><td class="sc">${esc(s.學校.replace(/^(市立|國立|私立)/,''))}<span class="lane" style="width:${Math.max(4,Math.round(v[k]/mx*100))}%"></span></td><td>${esc(s.區)}</td><td class="num">${v.事故}</td><td class="num kid">${v.學齡當事者}</td><td class="num a1">${v.A1}</td><td class="hot">${esc((s.熱點1||'—').replace(/（\d+件）$/,''))}</td></tr>`).join('');
+  $('#more').style.display=rows.length>shown?'':'none';
+  $('#tb').querySelectorAll('tr').forEach(r=>r.onclick=()=>{pick(r.dataset.c);$('#map').scrollIntoView({behavior:'smooth',block:'center'})});
+}
+['#sort','#dist','#lvl'].forEach(i=>$(i).onchange=()=>{shown=30;table()});
+$('#more').onclick=()=>{shown+=50;table()};
+
+function fromHash(){const m=location.hash.match(/^#s-(\d+)$/);if(m)pick(m[1])}
+window.addEventListener('hashchange',fromHash);
+
+(async()=>{
+  try{
+    const [sj,hj]=await Promise.all([getJSON('schools.geojson','學校'),getJSON('hotspots.geojson','熱點')]);
+    S=sj.features.map(f=>({...f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+    H=hj.features.map(f=>({...f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+    [...new Set(S.map(s=>s.區))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).forEach(d=>$('#dist').insertAdjacentHTML('beforeend',`<option>${esc(d)}</option>`));
+    $('#k1').textContent=fmt(S.length);
+    drawSchools();table();
+    const aj=await getJSON('accidents.geojson','事故點');
+    A=aj.features.map(f=>({...f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+    $('#k2').textContent=fmt(A.length);$('#k3').textContent=fmt(A.filter(a=>a.學齡).length);$('#k4').textContent=fmt(A.filter(a=>a.類別==='A1').length);
+    indexNear();drawClock();drawBack();table();render(false);$('#load').remove();fromHash();
+  }catch(e){$('#load').textContent='資料載入失敗：'+e.message}
+})();
+}
+</script>
+</body>
+</html>

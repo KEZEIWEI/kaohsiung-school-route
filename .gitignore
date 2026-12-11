@@ -1,0 +1,11 @@
+# 修改前的備份
+_backup_*/
+
+# 中間產物：可由 commute.py 從警政署原始資料重新產生（4.8 MB）
+高雄通學時段事故_110-114.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
